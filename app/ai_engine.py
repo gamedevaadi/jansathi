@@ -9,6 +9,12 @@ import httpx
 
 from .config import LANGUAGE_MAP, Settings, get_settings
 from .models import ChatMessage, UserProfile
+from .pdf_utils import (
+    MIN_EXTRACTED_TEXT_CHARS,
+    DocumentProcessingError,
+    extract_pdf_text,
+    render_pdf_pages_to_png,
+)
 from .schemes_store import (
     cosine_similarity,
     get_scheme_by_id,
@@ -513,26 +519,73 @@ Return valid JSON:
   "matching_scheme_ids": ["list of scheme ids"]
 }}"""
 
+    # Normalise uploads into text and/or images that every provider can consume.
+    # - Text-based PDFs: extract embedded text (works with OpenRouter/OpenAI/Gemini).
+    # - Scanned PDFs on OpenRouter/OpenAI: rasterise the first pages and send them as
+    #   images for vision OCR instead of rejecting the upload.
+    # - Gemini: PDFs and images are sent natively as inlineData as before.
+    document_text = (raw_text or "").strip()
+    inline_file: tuple[str, bytes] | None = None
+    inline_images: list[tuple[str, bytes]] = []
+    max_text_chars = 16000
+
+    if file_bytes and mime_type:
+        if mime_type == "application/pdf":
+            if provider == "gemini":
+                inline_file = (mime_type, file_bytes)
+            else:
+                pdf_text = extract_pdf_text(file_bytes)
+                if pdf_text:
+                    document_text = (
+                        f"{document_text}\n\n{pdf_text}".strip()[:max_text_chars]
+                        if document_text
+                        else pdf_text[:max_text_chars]
+                    )
+                if len(pdf_text) < MIN_EXTRACTED_TEXT_CHARS:
+                    try:
+                        pages = render_pdf_pages_to_png(file_bytes)
+                    except DocumentProcessingError:
+                        # If the citizen also pasted usable text, fall back to it.
+                        if len(document_text) < MIN_EXTRACTED_TEXT_CHARS:
+                            raise
+                        pages = []
+                    inline_images = [("image/png", page) for page in pages]
+        elif mime_type in {"image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"}:
+            if provider == "gemini":
+                inline_file = (mime_type, file_bytes)
+            else:
+                inline_images = [(mime_type, file_bytes)]
+        else:
+            raise DocumentProcessingError(
+                "Unsupported file type. Upload a PDF or PNG/JPG/WEBP image, or paste the document text."
+            )
+
     if provider == "gemini":
         parts: list[dict[str, Any]] = []
-        if file_bytes and mime_type:
-            b64 = base64.b64encode(file_bytes).decode("ascii")
-            parts.append({"inlineData": {"mimeType": mime_type, "data": b64}})
-        if raw_text:
-            parts.append({"text": f"Document text:\n{raw_text}"})
+        if inline_file:
+            file_mime, file_data = inline_file
+            b64 = base64.b64encode(file_data).decode("ascii")
+            parts.append({"inlineData": {"mimeType": file_mime, "data": b64}})
+        for image_mime, image_bytes in inline_images:
+            b64 = base64.b64encode(image_bytes).decode("ascii")
+            parts.append({"inlineData": {"mimeType": image_mime, "data": b64}})
+        if document_text:
+            parts.append({"text": f"Document text:\n{document_text}"})
         if not parts:
-            raise AIProviderError("No document content provided.")
+            raise DocumentProcessingError("No document content provided.")
         parts.append({"text": "Extract document type, citizen fields, and scheme matches."})
         raw = await _call_gemini(settings, system_prompt, [{"role": "user", "parts": parts}])
     else:
         content_parts: list[dict[str, Any]] = []
-        if raw_text:
-            content_parts.append({"type": "text", "text": f"Document text:\n{raw_text}"})
-        if file_bytes and mime_type and mime_type.startswith("image/"):
-            b64 = base64.b64encode(file_bytes).decode("ascii")
-            content_parts.append({"type": "image_url", "image_url": {"url": f"data:{mime_type};base64,{b64}"}})
-        elif file_bytes and mime_type == "application/pdf":
-            raise AIProviderError("PDF OCR requires Gemini provider (GEMINI_API_KEY). Upload an image or paste text for OpenAI/OpenRouter.")
+        if document_text:
+            content_parts.append({"type": "text", "text": f"Document text:\n{document_text}"})
+        for image_mime, image_bytes in inline_images:
+            b64 = base64.b64encode(image_bytes).decode("ascii")
+            content_parts.append(
+                {"type": "image_url", "image_url": {"url": f"data:{image_mime};base64,{b64}"}}
+            )
+        if not content_parts:
+            raise DocumentProcessingError("No readable content found in the uploaded document.")
         content_parts.append({"type": "text", "text": "Extract document type, citizen fields, and scheme matches."})
         raw = await _call_provider_text(settings, provider, system_prompt, [{"role": "user", "content": content_parts}])
 

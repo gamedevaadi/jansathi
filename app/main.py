@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .ai_engine import (
@@ -18,6 +21,7 @@ from .ai_engine import (
     generate_quiz_summary,
     semantic_search_schemes,
 )
+from .auth_routes import router as auth_router
 from .config import STATIC_DIR, SUPPORTED_LANGUAGES, get_settings
 from .database import database_status, dispose_engine
 from .models import (
@@ -39,9 +43,23 @@ from .schemes_store import (
     run_eligibility_quiz,
     search_schemes,
 )
+from .pdf_utils import DocumentProcessingError
 from .seed import seed_if_empty
 
 logger = logging.getLogger(__name__)
+
+_FILE_MIME_BY_EXTENSION = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
+    ".txt": "text/plain",
+    ".md": "text/plain",
+}
+
+_SUPPORTED_IMAGE_MIMES = {"image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"}
 
 
 @asynccontextmanager
@@ -78,12 +96,35 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+_SENSITIVE_FIELD_NAMES = {"password", "confirm_password", "new_password", "current_password"}
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """Return validation errors without echoing submitted passwords back."""
+    safe_errors = []
+    for error in exc.errors():
+        cleaned = dict(error)
+        location = cleaned.get("loc", ())
+        if any(str(part).lower() in _SENSITIVE_FIELD_NAMES for part in location):
+            cleaned.pop("input", None)
+        safe_errors.append(cleaned)
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(safe_errors)})
+
 app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+app.include_router(auth_router)
 
 
 @app.get("/", include_in_schema=False)
 async def serve_index() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/login", include_in_schema=False)
+@app.get("/signup", include_in_schema=False)
+async def serve_auth_page() -> FileResponse:
+    return FileResponse(STATIC_DIR / "auth.html")
 
 
 @app.get("/api/health")
@@ -214,6 +255,27 @@ async def eligibility_quiz(request: QuizRequest) -> QuizResponse:
     return QuizResponse(matches=matches, ai_summary=ai_summary)
 
 
+def _resolve_upload_mime(file: UploadFile, file_bytes: bytes) -> str:
+    """Determine the real upload type from magic bytes, content type, then extension.
+
+    Browsers and mobile clients occasionally send ``application/octet-stream`` for
+    PDFs/images, which previously caused upstream AI rejections.
+    """
+    content_type = (file.content_type or "").split(";")[0].strip().lower()
+    declared = content_type if content_type not in ("", "application/octet-stream", "binary/octet-stream") else ""
+    if file_bytes.lstrip()[:5].startswith(b"%PDF-"):
+        return "application/pdf"
+
+    if declared in _SUPPORTED_IMAGE_MIMES or declared == "application/pdf" or declared.startswith("text/"):
+        return declared
+
+    extension = Path(file.filename or "").suffix.lower()
+    if extension in _FILE_MIME_BY_EXTENSION:
+        return _FILE_MIME_BY_EXTENSION[extension]
+
+    return declared or "application/octet-stream"
+
+
 @app.post("/api/documents/analyze")
 async def analyze_document(
     language: str = Form(default="auto"),
@@ -227,10 +289,22 @@ async def analyze_document(
         file_bytes = await file.read()
         if len(file_bytes) > 8 * 1024 * 1024:
             raise HTTPException(status_code=413, detail="File too large (max 8 MB).")
-        mime_type = file.content_type or "application/octet-stream"
-        if mime_type.startswith("text/") and not raw_text:
-            raw_text = file_bytes.decode("utf-8", errors="ignore")
+        if not file_bytes:
             file_bytes = None
+        else:
+            mime_type = _resolve_upload_mime(file, file_bytes)
+            if mime_type.startswith("text/") and not raw_text:
+                raw_text = file_bytes.decode("utf-8", errors="ignore")
+                file_bytes = None
+            elif not (
+                mime_type == "application/pdf"
+                or mime_type in _SUPPORTED_IMAGE_MIMES
+                or mime_type.startswith("text/")
+            ):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Unsupported file type. Upload a PDF or PNG/JPG/WEBP image, or paste document text.",
+                )
 
     if not file_bytes and not raw_text.strip():
         raise HTTPException(status_code=400, detail="Upload an image/PDF or paste document text.")
@@ -242,6 +316,8 @@ async def analyze_document(
             raw_text=raw_text.strip() or None,
             language=language,
         )
+    except DocumentProcessingError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except AIConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except AIProviderError as exc:

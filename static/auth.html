@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0D1321">
+  <meta name="description" content="Log in or create your janSaathi AI account to continue your journey from government scheme discovery to benefit.">
+  <title>Log in or Sign up — janSaathi AI</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png">
+  <link rel="apple-touch-icon" href="/static/logo-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/auth.css">
+</head>
+<body class="auth-page">
+  <a class="auth-skip-link" href="#auth-card">Skip to account form</a>
+
+  <div class="auth-shell">
+    <header class="auth-topbar">
+      <a class="brand auth-brand" href="/" aria-label="janSaathi AI home">
+        <span class="brand-mark" aria-hidden="true">
+          <img src="/static/logo-mark.png" alt="" width="44" height="44">
+        </span>
+        <span class="brand-text">
+          <span class="auth-brand-title">janSaathi<span class="brand-ai">AI</span></span>
+          <span class="subtitle">From Scheme Discovery to Benefit — Multilingual Citizen Companion</span>
+        </span>
+      </a>
+      <a href="/" class="btn btn-secondary btn-sm auth-back-btn" aria-label="Back to janSaathi">
+        <span class="auth-back-label" aria-hidden="true">← Back to janSaathi</span>
+        <span class="auth-back-label-short" aria-hidden="true">← Back</span>
+      </a>
+    </header>
+
+    <main class="auth-main">
+      <section class="auth-showcase" aria-labelledby="auth-hero-title">
+        <span class="eyebrow">Your citizen companion</span>
+        <h1 id="auth-hero-title">One account for every step from <span class="auth-highlight">scheme discovery</span> to benefit.</h1>
+        <p class="auth-lead">
+          Sign in to keep your janSaathi journey close at hand — discover schemes in your language, check eligibility, scan documents and track every application in one place.
+        </p>
+
+        <ul class="auth-benefits">
+          <li>
+            <span class="auth-benefit-icon auth-benefit-icon--violet" aria-hidden="true">🎯</span>
+            <div>
+              <strong>Schemes matched to your life</strong>
+              <span>Explore support for education, farming, health, housing, business and more.</span>
+            </div>
+          </li>
+          <li>
+            <span class="auth-benefit-icon auth-benefit-icon--teal" aria-hidden="true">📄</span>
+            <div>
+              <strong>Documents &amp; forms made simple</strong>
+              <span>Upload a photo or PDF and get a clear readiness checklist and form guide.</span>
+            </div>
+          </li>
+          <li>
+            <span class="auth-benefit-icon auth-benefit-icon--amber" aria-hidden="true">🗂️</span>
+            <div>
+              <strong>Never lose track of an application</strong>
+              <span>Record deadlines, reference IDs and follow-up steps as you apply.</span>
+            </div>
+          </li>
+        </ul>
+
+        <div class="auth-trust-note">
+          <span class="auth-trust-icon" aria-hidden="true">🔐</span>
+          <div>
+            <strong>Built with privacy in mind</strong>
+            <p>Your password is stored only as a secure Argon2 hash. Profile details, scanned documents and tracked applications stay private in your browser.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="auth-card" id="auth-card" aria-labelledby="auth-title">
+        <div class="auth-card-head">
+          <span class="eyebrow" id="auth-eyebrow">Account access</span>
+          <h2 id="auth-title">Welcome back</h2>
+          <p id="auth-subtitle">Log in to continue with your janSaathi account.</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist" aria-label="Account options">
+          <button
+            type="button"
+            class="auth-tab is-active"
+            id="login-tab"
+            role="tab"
+            aria-selected="true"
+            aria-controls="login-form"
+            data-auth-mode="login"
+          >Log in</button>
+          <button
+            type="button"
+            class="auth-tab"
+            id="signup-tab"
+            role="tab"
+            aria-selected="false"
+            aria-controls="signup-form"
+            tabindex="-1"
+            data-auth-mode="signup"
+          >Create account</button>
+        </div>
+
+        <div id="auth-alert" class="auth-alert" role="alert" tabindex="-1" hidden></div>
+
+        <form id="login-form" class="auth-form" role="tabpanel" aria-labelledby="login-tab" method="post" action="/api/auth/login">
+          <div class="auth-field">
+            <label class="auth-label" for="login-email">Email address</label>
+            <div class="auth-input-wrap">
+              <input
+                type="email"
+                id="login-email"
+                name="email"
+                autocomplete="email"
+                inputmode="email"
+                placeholder="you@example.com"
+                maxlength="254"
+                required
+              >
+            </div>
+          </div>
+
+          <div class="auth-field">
+            <label class="auth-label" for="login-password">Password</label>
+            <div class="auth-input-wrap">
+              <input
+                type="password"
+                id="login-password"
+                name="password"
+                autocomplete="current-password"
+                placeholder="Enter your password"
+                maxlength="128"
+                required
+              >
+              <button type="button" class="auth-password-toggle" data-toggle-password="login-password" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+          </div>
+
+          <button type="submit" id="login-submit" class="btn btn-primary auth-submit">
+            <span class="auth-submit-label">Log in</span>
+          </button>
+
+          <p class="auth-switch">
+            New to janSaathi?
+            <button type="button" class="auth-link" data-auth-mode="signup">Create an account</button>
+          </p>
+        </form>
+
+        <form id="signup-form" class="auth-form" role="tabpanel" aria-labelledby="signup-tab" method="post" action="/api/auth/signup" hidden>
+          <div class="auth-field">
+            <label class="auth-label" for="signup-name">Full name</label>
+            <div class="auth-input-wrap">
+              <input
+                type="text"
+                id="signup-name"
+                name="name"
+                autocomplete="name"
+                placeholder="e.g. Ravi Kumar"
+                minlength="2"
+                maxlength="80"
+                required
+              >
+            </div>
+          </div>
+
+          <div class="auth-field">
+            <label class="auth-label" for="signup-email">Email address</label>
+            <div class="auth-input-wrap">
+              <input
+                type="email"
+                id="signup-email"
+                name="email"
+                autocomplete="email"
+                inputmode="email"
+                placeholder="you@example.com"
+                maxlength="254"
+                required
+              >
+            </div>
+          </div>
+
+          <div class="auth-field">
+            <label class="auth-label" for="signup-password">Password</label>
+            <div class="auth-input-wrap">
+              <input
+                type="password"
+                id="signup-password"
+                name="password"
+                autocomplete="new-password"
+                placeholder="At least 8 characters"
+                minlength="8"
+                maxlength="128"
+                aria-describedby="signup-password-hint"
+                required
+              >
+              <button type="button" class="auth-password-toggle" data-toggle-password="signup-password" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+            <span class="auth-hint" id="signup-password-hint">Use 8 or more characters. A passphrase works well.</span>
+          </div>
+
+          <div class="auth-field">
+            <label class="auth-label" for="signup-confirm">Confirm password</label>
+            <div class="auth-input-wrap">
+              <input
+                type="password"
+                id="signup-confirm"
+                name="confirm_password"
+                autocomplete="new-password"
+                placeholder="Re-enter password"
+                maxlength="128"
+                required
+              >
+              <button type="button" class="auth-password-toggle" data-toggle-password="signup-confirm" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+          </div>
+
+          <button type="submit" id="signup-submit" class="btn btn-primary auth-submit">
+            <span class="auth-submit-label">Create account</span>
+          </button>
+
+          <p class="auth-switch">
+            Already have an account?
+            <button type="button" class="auth-link" data-auth-mode="login">Log in</button>
+          </p>
+        </form>
+
+        <div class="auth-guest">
+          <span class="auth-guest-divider"><span>or</span></span>
+          <a href="/" class="btn btn-secondary btn-block auth-guest-btn">Continue as guest</a>
+        </div>
+
+        <p class="auth-disclaimer">
+          janSaathi provides guidance only. Always verify scheme details on official government portals.
+        </p>
+      </section>
+    </main>
+
+    <footer class="auth-footer">
+      <span>janSaathi AI · Citizen companion for government schemes</span>
+      <span>Secure account access · Your data stays private</span>
+    </footer>
+  </div>
+
+  <script src="/static/auth.js"></script>
+</body>
+</html>

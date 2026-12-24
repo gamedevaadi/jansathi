@@ -283,11 +283,23 @@ textarea {
 }
 
 .topbar-meta,
-.topbar-tools {
+.topbar-tools,
+.topbar-account {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
+}
+
+.topbar-account {
+  flex: none;
+  gap: 0.4rem;
+}
+
+.topbar-account .btn {
+  min-height: 34px;
+  padding: 0.45rem 0.68rem;
+  font-size: 0.78rem;
 }
 
 .topbar-divider {
@@ -511,6 +523,71 @@ textarea {
 .btn-block {
   width: 100%;
   margin-top: 0.7rem;
+}
+
+/* Account controls in the top bar */
+.auth-entry-btn {
+  text-decoration: none;
+}
+
+.user-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.42rem;
+  min-width: 0;
+  max-width: 180px;
+  min-height: 34px;
+  padding: 0.2rem 0.72rem 0.2rem 0.26rem;
+  border-radius: var(--r-pill);
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-active);
+  font-size: 0.79rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.user-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--grad-brand);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 2px 5px rgba(43, 60, 192, 0.28);
+}
+
+.user-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.3rem;
+  z-index: 120;
+  max-width: calc(100vw - 2rem);
+  padding: 0.68rem 1.05rem;
+  border-radius: var(--r-pill);
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  box-shadow: var(--shadow-lg), 0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+  transform: translateX(-50%);
+  animation: msgIn 0.22s var(--ease);
 }
 
 /* ==========================================================================
@@ -2305,9 +2382,11 @@ textarea {
   .subtitle {
     display: none;
   }
-}
 
-@media (max-width: 1360px) {
+  .topbar {
+    gap: 0.45rem 0.7rem;
+  }
+
   .topbar-divider {
     display: none;
   }
@@ -2315,12 +2394,42 @@ textarea {
   .topbar-controls,
   .topbar-meta,
   .topbar-tools {
-    gap: 0.4rem;
+    gap: 0.35rem;
   }
 
-  .topbar-controls .btn-sm {
-    padding: 0.45rem 0.62rem;
-    font-size: 0.78rem;
+  .topbar-account {
+    gap: 0.3rem;
+  }
+
+  .topbar-meta .status-pill {
+    padding: 0 0.62rem;
+  }
+
+  .topbar-meta .lang-picker select {
+    padding: 0 1.7rem 0 0.65rem;
+  }
+
+  .topbar-controls .btn-sm,
+  .topbar-account .btn {
+    padding: 0.42rem 0.58rem;
+    font-size: 0.77rem;
+  }
+}
+
+/* Below wide desktop the account actions share the brand row and the
+   status/language/tool controls flow underneath at full width. */
+@media (max-width: 1399px) {
+  .topbar-controls {
+    order: 3;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: 0.4rem;
+  }
+
+  .topbar-account {
+    order: 2;
+    margin-left: auto;
   }
 }
 
@@ -2413,7 +2522,10 @@ textarea {
 
   /* All header tools stay visible: meta row + responsive tool grid */
   .topbar-controls {
+    order: 2;
+    flex: initial;
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: stretch;
     width: 100%;
     gap: 0.5rem;
@@ -2448,7 +2560,7 @@ textarea {
 
   .topbar-tools {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.4rem;
     width: 100%;
   }
@@ -2458,6 +2570,21 @@ textarea {
     padding-left: 0.4rem;
     padding-right: 0.4rem;
     font-size: 0.76rem;
+  }
+
+  .topbar-account {
+    order: 3;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .topbar-account .btn,
+  .topbar-account .user-chip {
+    width: 100%;
+    max-width: none;
   }
 
   .workspace {
@@ -2566,6 +2693,10 @@ textarea {
   }
 
   .btn-sm {
+    min-height: 36px;
+  }
+
+  .user-chip {
     min-height: 36px;
   }
 

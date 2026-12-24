@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
-from pydantic import BaseModel, Field
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class ChatMessage(BaseModel):
@@ -84,3 +86,46 @@ class FormAssistResponse(BaseModel):
     document_checklist: list[dict]
     form_guide: str | None = None
     prefilled_summary: dict[str, str] = Field(default_factory=dict)
+
+
+class SignupRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=80)
+    email: EmailStr = Field(...)
+    password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("name")
+    @classmethod
+    def clean_name(cls, value: str) -> str:
+        cleaned = " ".join(value.split())
+        if len(cleaned) < 2:
+            raise ValueError("Name must be at least 2 characters.")
+        return cleaned
+
+    @field_validator("password")
+    @classmethod
+    def password_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Password cannot be only spaces.")
+        return value
+
+
+class LoginRequest(BaseModel):
+    email: EmailStr = Field(...)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    email: str
+    created_at: datetime
+
+
+class AuthResponse(BaseModel):
+    user: UserOut
+
+
+class MeResponse(BaseModel):
+    user: UserOut | None = None

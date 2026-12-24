@@ -7,6 +7,7 @@ const state = {
   mode: "schemes",
   autoSpeak: false,
   quizStep: 1,
+  user: null,
   savedDocs: JSON.parse(localStorage.getItem("jansahayak_docs") || "[]"),
   extractedFields: JSON.parse(localStorage.getItem("jansahayak_fields") || "{}"),
   trackedApps: JSON.parse(localStorage.getItem("jansathi_tracker") || "[]"),
@@ -71,7 +72,59 @@ const els = {
   detailMinistry: document.getElementById("detail-ministry"),
   detailBody: document.getElementById("detail-body"),
   clearProfileBtn: document.getElementById("clear-profile-btn"),
+  authLoginLink: document.getElementById("auth-login-link"),
+  authSignupLink: document.getElementById("auth-signup-link"),
+  userChip: document.getElementById("user-chip"),
+  userAvatar: document.getElementById("user-avatar"),
+  userName: document.getElementById("user-name"),
+  logoutBtn: document.getElementById("logout-btn"),
+  appToast: document.getElementById("app-toast"),
 };
+
+let toastTimer = null;
+
+function showToast(message) {
+  if (!els.appToast) return;
+  els.appToast.textContent = message;
+  els.appToast.hidden = false;
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => {
+    els.appToast.hidden = true;
+  }, 3400);
+}
+
+function renderAuthUI(user) {
+  state.user = user || null;
+  const loggedIn = Boolean(state.user);
+
+  els.authLoginLink.hidden = loggedIn;
+  els.authSignupLink.hidden = loggedIn;
+  els.userChip.hidden = !loggedIn;
+  els.logoutBtn.hidden = !loggedIn;
+
+  if (loggedIn) {
+    const name = String(state.user.name || "Citizen").trim() || "Citizen";
+    els.userAvatar.textContent = name.charAt(0).toUpperCase() || "U";
+    els.userName.textContent = name;
+    els.userChip.title = `Signed in as ${name}`;
+    els.userChip.setAttribute("aria-label", `Signed in as ${name}`);
+    els.logoutBtn.setAttribute("aria-label", `Sign out of ${name}'s account`);
+  }
+}
+
+async function loadAuthState() {
+  try {
+    const resp = await fetch("/api/auth/me");
+    if (!resp.ok) {
+      renderAuthUI(null);
+      return;
+    }
+    const data = await resp.json();
+    renderAuthUI(data.user || null);
+  } catch {
+    renderAuthUI(null);
+  }
+}
 
 function getProfile() {
   const ageVal = document.getElementById("profile-age").value.trim();
@@ -1057,4 +1110,19 @@ els.clearProfileBtn.addEventListener("click", () => {
   document.getElementById("profile-form").reset();
 });
 
+els.logoutBtn.addEventListener("click", async () => {
+  els.logoutBtn.disabled = true;
+  try {
+    const resp = await fetch("/api/auth/logout", { method: "POST" });
+    if (!resp.ok) throw new Error("Logout failed");
+    renderAuthUI(null);
+    showToast("You have been signed out.");
+  } catch {
+    showToast("Could not sign out right now. Please try again.");
+  } finally {
+    els.logoutBtn.disabled = false;
+  }
+});
+
+loadAuthState();
 init();

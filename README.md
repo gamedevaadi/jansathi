@@ -1,12 +1,13 @@
-# JanSahayak AI — Multilingual Government Schemes & Universal Assistant
+# janSaathi AI — Multilingual Government Schemes & Universal Assistant
 
 Conversational AI web application that helps citizens discover Indian government schemes, understand eligibility in simple language, scan documents with OCR, and get step-by-step form assistance in their preferred language.
 
 ## Features
+- **Citizen Accounts (optional)**: Email + password login and signup at `/login` and `/signup` (`POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`). Passwords are stored as Argon2id hashes and sessions use an HttpOnly, SameSite=Lax cookie backed by PostgreSQL; the app remains fully usable as a guest.
 - **Multilingual Voice & Chat**: Supports English, Hindi, Bengali, Marathi, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi, Odia, Urdu, and auto-detection, with browser Speech-to-Text input (`🎤 Speak`) and Text-to-Speech (`🔊 Listen` / `Voice On`).
 - **Semantic Search**: AI embeddings (`text-embedding-004` / `text-embedding-3-small`) with multilingual synonym expansion fallback (`GET /api/schemes?q=...&semantic=true`).
 - **Interactive Eligibility Quiz**: 3-step guided quiz (`POST /api/quiz`) scoring and ranking matching schemes with match percentages and AI summaries.
-- **OCR Document Management & Form Assistance**: Upload document images/PDFs or paste text (`POST /api/documents/analyze`) to extract fields, autofill your profile, save to a private browser Document Vault, and generate a document readiness checklist + form-filling guide (`POST /api/form-assist`).
+- **OCR Document Management & Form Assistance**: Upload document images/PDFs or paste text (`POST /api/documents/analyze`) to extract fields, autofill your profile, save to a private browser Document Vault, and generate a document readiness checklist + form-filling guide (`POST /api/form-assist`). PDFs work with every AI provider: text-based PDFs are read directly, and scanned PDFs are rendered page-by-page for vision OCR (works on OpenRouter, OpenAI and Gemini).
 - **Universal Gemini AI Assistant**: Toggle between **Schemes Assistant** and **Universal Gemini AI** for general questions, notice translation, and drafting government letters.
 
 ## Setup & Run
@@ -37,7 +38,7 @@ through SQLAlchemy 2.0 (psycopg 3 driver) with Alembic migrations.
 
    TLS (`sslmode=require`) is enforced automatically if omitted.
 
-2. Create/upgrade the schema (non-destructive; creates `schemes` and `life_events`):
+2. Create/upgrade the schema (non-destructive; creates `schemes`, `life_events`, `users` and `auth_sessions`):
 
    ```powershell
    .\.venv\Scripts\alembic.exe upgrade head
@@ -53,6 +54,19 @@ The app also auto-seeds empty tables on startup when the database is reachable.
 If `DATABASE_URL` is missing or Neon is temporarily unreachable, the API falls
 back to the bundled `data/schemes.json` so the site keeps working; `GET /api/health`
 reports `database_configured` / `database_connected` without exposing credentials.
+
+Account data is limited to name, email, password hash and session metadata in
+PostgreSQL (`users`, `auth_sessions`). Citizen profile details, scanned documents
+and tracked applications continue to stay in the browser's `localStorage`.
+If the database is unavailable, account endpoints return HTTP 503 with a friendly
+message while all guest features keep working.
+
+## Document Upload (PDF & Images)
+
+`POST /api/documents/analyze` accepts PNG/JPG/WEBP/GIF images, PDFs and plain text
+(up to 8 MB). Supported PDFs are detected by content even when the browser sends
+`application/octet-stream`. Corrupt, encrypted or unsupported files return HTTP 400
+with a clear message instead of a server error.
 
 ## Run Tests
 
