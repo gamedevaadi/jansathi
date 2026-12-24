@@ -120,38 +120,100 @@ function escapeHtml(str) {
     .replaceAll('"', "&quot;");
 }
 
+function categoryKey(category) {
+  const c = String(category || "").toLowerCase();
+  if (c.includes("agri")) return "agriculture";
+  if (c.includes("health")) return "health";
+  if (c.includes("hous")) return "housing";
+  if (c.includes("women") || c.includes("child")) return "women";
+  if (c.includes("msme") || c.includes("business")) return "business";
+  if (c.includes("skill") || c.includes("employ")) return "skills";
+  if (c.includes("educat") || c.includes("scholar")) return "education";
+  if (c.includes("pension") || c.includes("social")) return "pension";
+  return "general";
+}
+
 function renderSimpleMarkdown(text) {
   const escaped = escapeHtml(text);
   const lines = escaped.split(/\r?\n/);
   let html = "";
-  let inList = false;
+  let listType = null;
+  let paragraph = [];
+
+  const flushParagraph = () => {
+    if (paragraph.length) {
+      html += `<p>${paragraph.map(formatInline).join("<br>")}</p>`;
+      paragraph = [];
+    }
+  };
+  const closeList = () => {
+    if (listType) {
+      html += `</${listType}>`;
+      listType = null;
+    }
+  };
+  const openList = (type) => {
+    if (listType !== type) {
+      closeList();
+      html += `<${type}>`;
+      listType = type;
+    }
+  };
 
   for (const rawLine of lines) {
     const line = rawLine.trim();
+    if (!line) {
+      flushParagraph();
+      closeList();
+      continue;
+    }
+
+    const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
+    if (headingMatch) {
+      flushParagraph();
+      closeList();
+      const level = headingMatch[1].length <= 2 ? 3 : 4;
+      html += `<h${level}>${formatInline(headingMatch[2])}</h${level}>`;
+      continue;
+    }
+
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) {
+      flushParagraph();
+      closeList();
+      html += "<hr>";
+      continue;
+    }
+
     const bulletMatch = line.match(/^[-*•]\s+(.*)$/);
     if (bulletMatch) {
-      if (!inList) {
-        html += "<ul>";
-        inList = true;
-      }
+      flushParagraph();
+      openList("ul");
       html += `<li>${formatInline(bulletMatch[1])}</li>`;
-    } else {
-      if (inList) {
-        html += "</ul>";
-        inList = false;
-      }
-      if (line) {
-        html += `<p>${formatInline(line)}</p>`;
-      }
+      continue;
     }
+
+    const numberedMatch = line.match(/^\d+[.)]\s+(.*)$/);
+    if (numberedMatch) {
+      flushParagraph();
+      openList("ol");
+      html += `<li>${formatInline(numberedMatch[1])}</li>`;
+      continue;
+    }
+
+    closeList();
+    paragraph.push(line);
   }
-  if (inList) html += "</ul>";
+
+  flushParagraph();
+  closeList();
   return html || `<p>${escaped}</p>`;
 }
 
 function formatInline(text) {
   return text
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*\n]+)\*/g, "<em>$1</em>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
 }
@@ -169,7 +231,7 @@ function speakText(text, langCode) {
 
 function appendMessage(role, content, options = {}) {
   const wrapper = document.createElement("div");
-  wrapper.className = `msg ${role}${options.isError ? " error" : ""}`;
+  wrapper.className = `msg ${role}${options.isError ? " error" : ""}${options.isLoading ? " loading" : ""}`;
 
   const bubble = document.createElement("div");
   bubble.className = "msg-bubble";
@@ -194,8 +256,10 @@ function appendMessage(role, content, options = {}) {
     for (const scheme of options.schemes) {
       const card = document.createElement("article");
       card.className = "scheme-card";
+      const cat = categoryKey(scheme.category);
+      card.dataset.cat = cat;
       card.innerHTML = `
-        <span class="badge">${escapeHtml(scheme.category)}</span>
+        <span class="badge" data-cat="${cat}">${escapeHtml(scheme.category)}</span>
         <h3>${escapeHtml(scheme.short_name || scheme.name)}</h3>
         <p>${escapeHtml(scheme.summary)}</p>
         <div class="scheme-card-actions">
@@ -297,6 +361,7 @@ function docIsReady(docName) {
 
 async function openSchemeDetail(scheme, initialTab = "overview") {
   els.detailCategory.textContent = scheme.category;
+  els.detailCategory.dataset.cat = categoryKey(scheme.category);
   els.detailTitle.textContent = scheme.name;
   els.detailMinistry.textContent = scheme.ministry;
 
@@ -465,9 +530,11 @@ function renderCatalogList(schemes) {
   for (const scheme of schemes) {
     const card = document.createElement("article");
     card.className = "scheme-card";
+    const cat = categoryKey(scheme.category);
+    card.dataset.cat = cat;
     card.innerHTML = `
       <div style="display:flex; justify-content:space-between; gap:0.5rem; align-items:center;">
-        <span class="badge">${escapeHtml(scheme.category)}</span>
+        <span class="badge" data-cat="${cat}">${escapeHtml(scheme.category)}</span>
         <span class="panel-hint" style="margin:0;">${escapeHtml(scheme.ministry)}</span>
       </div>
       <h3>${escapeHtml(scheme.name)}</h3>
@@ -492,6 +559,7 @@ function renderLifeEvents() {
     const card = document.createElement("button");
     card.type = "button";
     card.className = "life-event-card";
+    card.dataset.event = ev.id;
     card.innerHTML = `
       <span class="le-icon">${ev.icon}</span>
       <span class="le-title">${escapeHtml(ev.title)}</span>
@@ -544,6 +612,8 @@ function renderTracker() {
   state.trackedApps.forEach((item, idx) => {
     const card = document.createElement("article");
     card.className = "scheme-card";
+    const trackedScheme = state.schemes.find((sc) => sc.id === item.scheme_id);
+    card.dataset.cat = trackedScheme ? categoryKey(trackedScheme.category) : "general";
     card.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
         <strong>${escapeHtml(item.scheme_name)}</strong>
@@ -843,9 +913,9 @@ els.quizForm.addEventListener("submit", async (e) => {
       ? data.matches
           .map(
             (m) => `
-          <article class="scheme-card">
+          <article class="scheme-card" data-cat="${categoryKey(m.scheme.category)}">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span class="badge">${escapeHtml(m.scheme.category)}</span>
+              <span class="badge" data-cat="${categoryKey(m.scheme.category)}">${escapeHtml(m.scheme.category)}</span>
               <strong>${m.match_score}% Match</strong>
             </div>
             <div class="score-bar"><div class="score-fill" style="width:${m.match_score}%"></div></div>

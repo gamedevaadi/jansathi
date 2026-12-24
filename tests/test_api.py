@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.ai_engine import AIProviderError, generate_chat_reply
+from app.config import Settings
+from app.schemes_store import get_scheme_by_id
 
 client = TestClient(app)
 
@@ -187,3 +191,36 @@ def test_openrouter_provider_config():
     assert resp.status_code == 200
     assert resp.json()["active_provider"] == "openrouter"
     assert resp.json()["model"] == "google/gemini-2.5-flash"
+
+
+def test_chat_falls_back_to_catalog_when_provider_fails():
+    settings = Settings(
+        ai_provider="openrouter",
+        gemini_api_key="",
+        gemini_model="gemini-2.5-flash",
+        openai_api_key="",
+        openai_model="gpt-4o-mini",
+        openrouter_api_key="invalid-test-key",
+        openrouter_model="openrouter/auto",
+    )
+    scheme = get_scheme_by_id("pm-kisan")
+    with (
+        patch("app.ai_engine.get_settings", return_value=settings),
+        patch(
+            "app.ai_engine._call_provider_text",
+            new=AsyncMock(side_effect=AIProviderError("User not found")),
+        ),
+    ):
+        result = asyncio.run(
+            generate_chat_reply(
+                user_message="Schemes for farmers",
+                language="en",
+                history=[],
+                profile=None,
+                relevant_schemes=[scheme],
+            )
+        )
+
+    assert result["provider"] == "fallback"
+    assert "PM-KISAN" in result["reply"]
+    assert result["recommended_scheme_ids"] == ["pm-kisan"]

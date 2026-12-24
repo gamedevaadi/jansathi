@@ -3,52 +3,67 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JanSathi AI — Multilingual Citizen &amp; Benefit Companion</title>
+  <meta name="theme-color" content="#0D1321">
+  <meta name="description" content="janSaathi AI helps citizens discover Indian government schemes, check eligibility, scan documents, and complete applications in their preferred language.">
+  <title>janSaathi AI — Multilingual Citizen &amp; Benefit Companion</title>
+  <link rel="icon" type="image/png" href="/static/favicon.png">
+  <link rel="apple-touch-icon" href="/static/logo-180.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <div class="brand-mark" aria-hidden="true">JS</div>
-        <div>
-          <h1>JanSathi AI</h1>
+        <span class="brand-mark" aria-hidden="true">
+          <img src="/static/logo-mark.png" alt="" width="44" height="44">
+        </span>
+        <div class="brand-text">
+          <h1>janSaathi<span class="brand-ai">AI</span></h1>
           <p class="subtitle">From Scheme Discovery to Benefit — Multilingual Citizen Companion</p>
         </div>
       </div>
 
       <div class="topbar-controls">
-        <div id="ai-status-pill" class="status-pill" title="AI Engine Status">
-          <span class="status-dot"></span>
-          <span id="ai-status-text">Checking AI…</span>
+        <div class="topbar-meta">
+          <div id="ai-status-pill" class="status-pill" title="AI Engine Status">
+            <span class="status-dot"></span>
+            <span id="ai-status-text">Checking AI…</span>
+          </div>
+
+          <label class="lang-picker">
+            <span class="sr-only">Preferred Language</span>
+            <select id="language-select" aria-label="Preferred Language">
+              <option value="auto">Auto-detect Language</option>
+            </select>
+          </label>
+
+          <button id="auto-speak-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false" title="Read AI replies aloud">
+            🔇 Voice Off
+          </button>
         </div>
 
-        <label class="lang-picker">
-          <span class="sr-only">Preferred Language</span>
-          <select id="language-select" aria-label="Preferred Language">
-            <option value="auto">Auto-detect Language</option>
-          </select>
-        </label>
+        <span class="topbar-divider" aria-hidden="true"></span>
 
-        <button id="auto-speak-btn" type="button" class="btn btn-secondary btn-sm" aria-pressed="false" title="Read AI replies aloud">
-          🔇 Voice Off
-        </button>
+        <div class="topbar-tools">
+          <button id="open-quiz-btn" type="button" class="btn btn-secondary btn-sm">
+            Eligibility Quiz
+          </button>
 
-        <button id="open-quiz-btn" type="button" class="btn btn-secondary btn-sm">
-          Eligibility Quiz
-        </button>
+          <button id="open-ocr-btn" type="button" class="btn btn-secondary btn-sm">
+            Document Scanner
+          </button>
 
-        <button id="open-ocr-btn" type="button" class="btn btn-secondary btn-sm">
-          Document Scanner
-        </button>
+          <button id="open-tracker-btn" type="button" class="btn btn-secondary btn-sm">
+            Benefit Tracker <span id="tracker-count-badge" class="badge">0</span>
+          </button>
 
-        <button id="open-tracker-btn" type="button" class="btn btn-secondary btn-sm">
-          Benefit Tracker <span id="tracker-count-badge" class="badge">0</span>
-        </button>
-
-        <button id="open-catalog-btn" type="button" class="btn btn-primary btn-sm">
-          Semantic Search
-        </button>
+          <button id="open-catalog-btn" type="button" class="btn btn-primary btn-sm">
+            Semantic Search
+          </button>
+        </div>
       </div>
     </header>
 
@@ -56,7 +71,12 @@
       <aside class="sidebar" aria-label="Citizen Profile and Saved Documents">
         <section class="panel">
           <div class="panel-header">
-            <h2>Your Profile</h2>
+            <h2>
+              <span class="panel-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              </span>
+              Your Profile
+            </h2>
             <span class="badge">Personalizes AI</span>
           </div>
           <p class="panel-hint">Used for Eligibility Explainer, Quiz &amp; Form Autofill.</p>
@@ -114,20 +134,30 @@
 
         <section class="panel">
           <div class="panel-header">
-            <h2>Document Readiness</h2>
+            <h2>
+              <span class="panel-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>
+              </span>
+              Document Readiness
+            </h2>
             <span id="doc-count-badge" class="badge">0</span>
           </div>
           <p class="panel-hint">Scanned docs stay private in your browser.</p>
           <div id="saved-docs-list" class="saved-docs-list">
             <span class="panel-hint">No documents scanned yet.</span>
           </div>
-          <button type="button" id="sidebar-ocr-btn" class="btn btn-secondary btn-sm" style="margin-top:0.6rem; width:100%;">
+          <button type="button" id="sidebar-ocr-btn" class="btn btn-secondary btn-sm btn-block">
             + Scan / Upload Document
           </button>
         </section>
 
         <section class="panel">
-          <h2>Quick Prompts</h2>
+          <h2>
+            <span class="panel-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8H20l-4.7 3.4 1.8 5.8L12 14.6 6.9 18l1.8-5.8L4 8.8h6.1z"/></svg>
+            </span>
+            Quick Prompts
+          </h2>
           <div class="quick-prompts">
             <button type="button" class="prompt-chip" data-mode="schemes" data-lang="en" data-prompt="I am starting college and need a scholarship. What documents do I need, where do I apply, and what is the deadline?">
               🎓 College scholarship guide (English)
@@ -148,13 +178,19 @@
       <section class="main-column">
         <!-- Life-Event Discovery Strip -->
         <section class="life-events-panel" aria-label="Life-Event Discovery">
-          <div class="panel-header" style="margin-bottom:0.55rem;">
+          <div class="life-events-head">
             <div>
-              <h2 style="margin:0; font-size:0.98rem;">Life-Event Discovery</h2>
-              <p class="panel-hint" style="margin:0;">Pick what you are going through to see matching schemes, deadlines &amp; step-by-step guidance</p>
+              <span class="eyebrow">Start here</span>
+              <h2>Life-Event Discovery</h2>
+              <p class="panel-hint">Pick what you are going through to see matching schemes, deadlines &amp; step-by-step guidance</p>
             </div>
           </div>
-          <div id="life-events-strip" class="life-events-strip"></div>
+          <div id="life-events-strip" class="life-events-strip" aria-label="Life events">
+            <div class="skeleton-tile" aria-hidden="true"></div>
+            <div class="skeleton-tile" aria-hidden="true"></div>
+            <div class="skeleton-tile" aria-hidden="true"></div>
+            <div class="skeleton-tile" aria-hidden="true"></div>
+          </div>
         </section>
 
         <!-- Conversational AI Area -->
@@ -164,15 +200,24 @@
               <button type="button" class="mode-btn active" data-mode="schemes">🏛️ Schemes Companion</button>
               <button type="button" class="mode-btn" data-mode="universal">✨ Universal Gemini AI</button>
             </div>
-            <span id="mode-hint" class="panel-hint" style="margin:0;">Discovery, eligibility breakdown, documents &amp; application steps</span>
+            <span id="mode-hint" class="panel-hint">Discovery, eligibility breakdown, documents &amp; application steps</span>
           </div>
 
           <div id="chat-messages" class="chat-messages" aria-live="polite">
             <div class="welcome-card">
+              <div class="welcome-top">
+                <img class="welcome-logo" src="/static/logo-mark.png" alt="" width="44" height="44">
+                <span class="eyebrow">Your citizen companion</span>
+              </div>
               <h2>Discover schemes &amp; complete your application in any language</h2>
               <p>
                 Ask a question by text or voice, pick a <strong>Life Event</strong> above, or run the <strong>Eligibility Quiz</strong>. Every scheme includes an <strong>Eligibility Explainer</strong>, <strong>Document Readiness Scanner</strong>, <strong>Application Companion</strong> (deadlines, status check &amp; rejection appeal), and <strong>Benefit Tracker</strong>.
               </p>
+              <ul class="welcome-highlights">
+                <li>Multilingual chat &amp; voice</li>
+                <li>Eligibility explained simply</li>
+                <li>Private document vault</li>
+              </ul>
             </div>
           </div>
 
@@ -197,23 +242,39 @@
         </section>
       </section>
     </main>
+
+    <footer class="site-footer">
+      <div class="site-footer-inner">
+        <div class="footer-brand">
+          <span class="footer-mark" aria-hidden="true">
+            <img src="/static/logo-mark.png" alt="" width="26" height="26">
+          </span>
+          <span>janSaathi AI · Citizen companion for government schemes</span>
+        </div>
+        <span class="footer-note">
+          Guidance only — always verify details on official portals such as
+          <a href="https://www.myscheme.gov.in/" target="_blank" rel="noopener noreferrer">myscheme.gov.in</a>.
+        </span>
+      </div>
+    </footer>
   </div>
 
   <!-- Semantic Search & Life-Event Catalog Dialog -->
-  <dialog id="catalog-dialog" class="modal">
+  <dialog id="catalog-dialog" class="modal" aria-labelledby="catalog-title">
     <div class="modal-header">
       <div>
+        <span class="eyebrow">Scheme catalog</span>
         <h2 id="catalog-title">Semantic Scheme Search</h2>
-        <p class="panel-hint" style="margin:0;">Search by life event, meaning, or keywords in any language</p>
+        <p class="panel-hint">Search by life event, meaning, or keywords in any language</p>
       </div>
       <button type="button" class="btn btn-ghost" data-close-dialog="catalog-dialog" aria-label="Close">✕</button>
     </div>
     <div class="catalog-filters">
       <input type="search" id="catalog-search" placeholder="Describe your need (e.g., 'college scholarship' or 'किसान मदद')…">
-      <select id="catalog-category">
+      <select id="catalog-category" aria-label="Filter by category">
         <option value="all">All Categories</option>
       </select>
-      <select id="catalog-life-event">
+      <select id="catalog-life-event" aria-label="Filter by life event">
         <option value="">All Life Events</option>
       </select>
       <label class="checkbox-inline">
@@ -222,16 +283,17 @@
       </label>
       <button type="button" id="catalog-search-btn" class="btn btn-primary btn-sm">Search</button>
     </div>
-    <div id="catalog-search-meta" class="panel-hint" style="padding:0.5rem 1.25rem 0;"></div>
+    <div id="catalog-search-meta" class="panel-hint catalog-meta"></div>
     <div id="catalog-list" class="catalog-list"></div>
   </dialog>
 
   <!-- Interactive Eligibility Quiz Dialog -->
-  <dialog id="quiz-dialog" class="modal">
+  <dialog id="quiz-dialog" class="modal" aria-labelledby="quiz-title">
     <div class="modal-header">
       <div>
-        <h2>Interactive Eligibility Quiz</h2>
-        <p class="panel-hint" style="margin:0;">Answer 3 quick steps to find schemes you qualify for</p>
+        <span class="eyebrow">Eligibility finder</span>
+        <h2 id="quiz-title">Interactive Eligibility Quiz</h2>
+        <p class="panel-hint">Answer 3 quick steps to find schemes you qualify for</p>
       </div>
       <button type="button" class="btn btn-ghost" data-close-dialog="quiz-dialog" aria-label="Close">✕</button>
     </div>
@@ -303,11 +365,12 @@
   </dialog>
 
   <!-- OCR Document Readiness Scanner & Form Assistant Dialog -->
-  <dialog id="ocr-dialog" class="modal">
+  <dialog id="ocr-dialog" class="modal" aria-labelledby="ocr-title">
     <div class="modal-header">
       <div>
-        <h2>Document Readiness Scanner &amp; Form Assistant</h2>
-        <p class="panel-hint" style="margin:0;">Scan documents (Aadhaar, Income Certificate, Ration Card) &amp; check scheme readiness</p>
+        <span class="eyebrow">Document assistant</span>
+        <h2 id="ocr-title">Document Readiness Scanner &amp; Form Assistant</h2>
+        <p class="panel-hint">Scan documents (Aadhaar, Income Certificate, Ration Card) &amp; check scheme readiness</p>
       </div>
       <button type="button" class="btn btn-ghost" data-close-dialog="ocr-dialog" aria-label="Close">✕</button>
     </div>
@@ -321,40 +384,41 @@
           Or Paste Document Text
           <textarea id="ocr-text" rows="3" placeholder="Paste text from an income certificate, ration card, or government notice…"></textarea>
         </label>
-        <button type="submit" id="ocr-submit-btn" class="btn btn-primary">Scan Document with AI OCR</button>
+        <button type="submit" id="ocr-submit-btn" class="btn btn-primary" style="align-self:flex-start;">Scan Document with AI OCR</button>
       </form>
 
       <div id="ocr-result" hidden></div>
 
       <hr class="divider">
 
-      <div>
+      <div class="form-assist-block">
         <h3>Scheme Document Readiness &amp; Form Guide</h3>
         <p class="panel-hint">Check which documents you already have and get prefilled form guidance.</p>
-        <div class="form-row" style="grid-template-columns: 1fr auto; align-items:center;">
-          <select id="form-assist-scheme"></select>
+        <div class="form-row form-row-auto">
+          <select id="form-assist-scheme" aria-label="Select a scheme"></select>
           <button type="button" id="form-assist-btn" class="btn btn-secondary">Check Readiness</button>
         </div>
-        <div id="form-assist-result" style="margin-top:0.75rem;"></div>
+        <div id="form-assist-result"></div>
       </div>
     </div>
   </dialog>
 
   <!-- Benefit Tracker Dialog -->
-  <dialog id="tracker-dialog" class="modal">
+  <dialog id="tracker-dialog" class="modal" aria-labelledby="tracker-title">
     <div class="modal-header">
       <div>
-        <h2>Benefit Tracker</h2>
-        <p class="panel-hint" style="margin:0;">Record your scheme applications, deadlines, reference IDs &amp; follow-up actions</p>
+        <span class="eyebrow">Application log</span>
+        <h2 id="tracker-title">Benefit Tracker</h2>
+        <p class="panel-hint">Record your scheme applications, deadlines, reference IDs &amp; follow-up actions</p>
       </div>
       <button type="button" class="btn btn-ghost" data-close-dialog="tracker-dialog" aria-label="Close">✕</button>
     </div>
     <div class="detail-body">
-      <form id="tracker-add-form" class="elig-box" style="display:grid; gap:0.65rem;">
+      <form id="tracker-add-form" class="elig-box tracker-add-form">
         <strong>Add Application to Track</strong>
         <div class="form-row">
-          <select id="tracker-scheme-select"></select>
-          <select id="tracker-status-select">
+          <select id="tracker-scheme-select" aria-label="Scheme"></select>
+          <select id="tracker-status-select" aria-label="Application status">
             <option value="Planning">Planning</option>
             <option value="Documents Ready">Documents Ready</option>
             <option value="Submitted">Submitted</option>
@@ -364,24 +428,24 @@
           </select>
         </div>
         <div class="form-row">
-          <input type="text" id="tracker-ref-input" placeholder="Application / Ref ID (optional)">
-          <input type="date" id="tracker-deadline-input" title="Deadline or Follow-up Date">
+          <input type="text" id="tracker-ref-input" placeholder="Application / Ref ID (optional)" aria-label="Application or reference ID">
+          <input type="date" id="tracker-deadline-input" title="Deadline or Follow-up Date" aria-label="Deadline or follow-up date">
         </div>
-        <input type="text" id="tracker-note-input" placeholder="Next follow-up action (e.g. Visit CSC for biometric e-KYC)">
+        <input type="text" id="tracker-note-input" placeholder="Next follow-up action (e.g. Visit CSC for biometric e-KYC)" aria-label="Next follow-up action">
         <button type="submit" class="btn btn-primary btn-sm" style="justify-self:start;">+ Save to Benefit Tracker</button>
       </form>
 
-      <div id="tracker-list" class="catalog-list" style="padding:0;"></div>
+      <div id="tracker-list" class="catalog-list catalog-list-flush"></div>
     </div>
   </dialog>
 
   <!-- Scheme Details, Eligibility Explainer & Application Companion Dialog -->
-  <dialog id="scheme-dialog" class="modal">
+  <dialog id="scheme-dialog" class="modal" aria-labelledby="detail-title">
     <div class="modal-header">
       <div>
-        <span id="detail-category" class="badge"></span>
+        <span id="detail-category" class="badge badge-detail"></span>
         <h2 id="detail-title"></h2>
-        <p id="detail-ministry" class="panel-hint" style="margin:0;"></p>
+        <p id="detail-ministry" class="panel-hint"></p>
       </div>
       <button type="button" class="btn btn-ghost" data-close-dialog="scheme-dialog" aria-label="Close">✕</button>
     </div>

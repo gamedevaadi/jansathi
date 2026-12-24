@@ -292,7 +292,7 @@ async def generate_chat_reply(
     provider = settings.active_provider
     if not provider:
         raise AIConfigurationError(
-            "No AI API key configured. Add GEMINI_API_KEY, OPENAI_API_KEY, or OPENROUTER_API_KEY to ai/.env and retry."
+            "No AI API key configured. Add GEMINI_API_KEY, OPENAI_API_KEY, or OPENROUTER_API_KEY to .env and retry."
         )
 
     profile_text = json.dumps(profile.model_dump(exclude_none=True), ensure_ascii=False) if profile else "{}"
@@ -342,7 +342,42 @@ Return a valid JSON object with these exact keys:
 
     messages = [{"role": m.role, "content": m.content} for m in history[-10:]]
     messages.append({"role": "user", "content": user_message})
-    raw = await _call_provider_text(settings, provider, system_prompt, messages)
+    try:
+        raw = await _call_provider_text(settings, provider, system_prompt, messages)
+    except AIProviderError:
+        scheme_lines = []
+        for scheme in relevant_schemes[:5]:
+            name = scheme.get("name") or scheme.get("short_name") or scheme.get("id", "Scheme")
+            summary = scheme.get("summary")
+            official_url = scheme.get("official_url")
+            line = f"- **{name}**"
+            if summary:
+                line += f": {summary}"
+            if official_url:
+                line += f" — [Official information]({official_url})"
+            scheme_lines.append(line)
+
+        if scheme_lines:
+            reply = (
+                "The AI provider is currently unavailable. Here are the closest matches from the local scheme catalog:\n\n"
+                + "\n".join(scheme_lines)
+            )
+        else:
+            reply = (
+                "The AI provider is currently unavailable, and no close local scheme match was found. "
+                "Please verify current options on https://www.myscheme.gov.in/"
+            )
+        return {
+            "reply": reply,
+            "language": language if language != "auto" else "en",
+            "provider": "fallback",
+            "mode": mode,
+            "recommended_scheme_ids": [
+                sid for scheme in relevant_schemes
+                if (sid := scheme.get("id")) and get_scheme_by_id(sid)
+            ],
+            "follow_up_questions": ["What state do you live in?", "What is your main need?", "What documents do you have?"],
+        }
 
     parsed = _parse_json_response(raw)
     valid_ids = [

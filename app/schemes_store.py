@@ -1,13 +1,29 @@
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
-from functools import lru_cache
+import threading
+import time
 from typing import Any
 
+from sqlalchemy import select
+
 from .config import DATA_PATH
+from .database import get_database_url, session_scope
+from .db_models import LifeEvent, Scheme
 from .models import UserProfile
+
+logger = logging.getLogger(__name__)
+
+# Short-lived in-process cache: the catalogue is read-heavy and changes rarely.
+_CACHE_TTL_SECONDS = 60.0
+_cache_lock = threading.Lock()
+_scheme_cache: list[dict[str, Any]] | None = None
+_scheme_cache_at = 0.0
+_event_cache: list[dict[str, Any]] | None = None
+_event_cache_at = 0.0
 
 # Multilingual & domain synonym expansion for offline/hybrid semantic matching
 MULTILINGUAL_SYNONYMS: dict[str, list[str]] = {
@@ -22,11 +38,86 @@ MULTILINGUAL_SYNONYMS: dict[str, list[str]] = {
 }
 
 
-@lru_cache(maxsize=1)
-def load_schemes() -> list[dict[str, Any]]:
-    """Load curated government schemes from JSON."""
+def clear_scheme_cache() -> None:
+    """Drop cached catalogue data so the next read hits the database again."""
+    global _scheme_cache, _scheme_cache_at, _event_cache, _event_cache_at
+    with _cache_lock:
+        _scheme_cache = None
+        _scheme_cache_at = 0.0
+        _event_cache = None
+        _event_cache_at = 0.0
+
+
+def _read_json_schemes() -> list[dict[str, Any]]:
     with DATA_PATH.open("r", encoding="utf-8") as f:
         return json.load(f)
+
+
+def _load_schemes_from_db() -> list[dict[str, Any]]:
+    with session_scope() as session:
+        rows = session.scalars(select(Scheme).order_by(Scheme.id)).all()
+        return [row.to_scheme_dict() for row in rows]
+
+
+def load_schemes() -> list[dict[str, Any]]:
+    """Load curated government schemes from Neon PostgreSQL.
+
+    Falls back to the bundled seed JSON only when DATABASE_URL is not configured
+    or the database is temporarily unreachable, so the app never goes dark.
+    """
+    global _scheme_cache, _scheme_cache_at
+    now = time.monotonic()
+    with _cache_lock:
+        if _scheme_cache is not None and (now - _scheme_cache_at) < _CACHE_TTL_SECONDS:
+            return _scheme_cache
+
+    schemes: list[dict[str, Any]] | None = None
+    if get_database_url():
+        try:
+            schemes = _load_schemes_from_db() or None
+        except Exception as exc:
+            logger.warning(
+                "Database scheme read failed (%s); using bundled JSON fallback.",
+                type(exc).__name__,
+            )
+    if schemes is None:
+        schemes = _read_json_schemes()
+
+    with _cache_lock:
+        _scheme_cache = schemes
+        _scheme_cache_at = time.monotonic()
+    return schemes
+
+
+def _load_events_from_db() -> list[dict[str, Any]]:
+    with session_scope() as session:
+        rows = session.scalars(select(LifeEvent).order_by(LifeEvent.sort_order, LifeEvent.id)).all()
+        return [row.to_event_dict() for row in rows]
+
+
+def _load_life_events() -> list[dict[str, Any]]:
+    global _event_cache, _event_cache_at
+    now = time.monotonic()
+    with _cache_lock:
+        if _event_cache is not None and (now - _event_cache_at) < _CACHE_TTL_SECONDS:
+            return _event_cache
+
+    events: list[dict[str, Any]] | None = None
+    if get_database_url():
+        try:
+            events = _load_events_from_db() or None
+        except Exception as exc:
+            logger.warning(
+                "Database life-event read failed (%s); using bundled definitions.",
+                type(exc).__name__,
+            )
+    if events is None:
+        events = [dict(ev) for ev in LIFE_EVENTS]
+
+    with _cache_lock:
+        _event_cache = events
+        _event_cache_at = time.monotonic()
+    return events
 
 
 LIFE_EVENTS: list[dict[str, str]] = [
@@ -45,7 +136,7 @@ LIFE_EVENTS: list[dict[str, str]] = [
 def list_life_events() -> list[dict[str, Any]]:
     schemes = load_schemes()
     result = []
-    for ev in LIFE_EVENTS:
+    for ev in _load_life_events():
         count = sum(1 for s in schemes if ev["id"] in s.get("life_events", []))
         result.append({**ev, "scheme_count": count})
     return result

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
@@ -16,6 +19,7 @@ from .ai_engine import (
     semantic_search_schemes,
 )
 from .config import STATIC_DIR, SUPPORTED_LANGUAGES, get_settings
+from .database import database_status, dispose_engine
 from .models import (
     ChatRequest,
     ChatResponse,
@@ -35,11 +39,36 @@ from .schemes_store import (
     run_eligibility_quiz,
     search_schemes,
 )
+from .seed import seed_if_empty
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """Verify database connectivity and auto-seed empty tables on startup."""
+    status = database_status()
+    if status["configured"] and status["connected"]:
+        try:
+            seeded = seed_if_empty()
+            if seeded:
+                logger.info("Seeded empty database tables: %s", seeded)
+        except Exception as exc:
+            logger.warning(
+                "Database auto-seed skipped (%s). Run 'alembic upgrade head' and 'python -m app.seed'.",
+                type(exc).__name__,
+            )
+    elif status["configured"]:
+        logger.warning("Database is unreachable at startup; serving bundled scheme data until it recovers.")
+    yield
+    dispose_engine()
+
 
 app = FastAPI(
     title="JanSahayak AI — Multilingual Government Schemes & Universal Assistant",
     version="1.1.0",
     description="Conversational AI with multilingual voice, semantic search, eligibility quiz, OCR document analysis, and universal Gemini AI mode.",
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -68,11 +97,14 @@ async def health() -> dict:
         model = settings.openai_model
     elif provider == "openrouter":
         model = settings.openrouter_model
+    database = database_status()
     return {
         "status": "ok",
         "ai_configured": provider is not None,
         "active_provider": provider,
         "model": model,
+        "database_configured": database["configured"],
+        "database_connected": database["connected"],
     }
 
 

@@ -37,6 +37,7 @@ class Settings:
     openai_model: str
     openrouter_api_key: str
     openrouter_model: str
+    database_url: str = ""
 
     @property
     def active_provider(self) -> str | None:
@@ -67,4 +68,5 @@ def get_settings() -> Settings:
         openai_model=os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip() or "gpt-4o-mini",
         openrouter_api_key=os.getenv("OPENROUTER_API_KEY", "").strip(),
         openrouter_model=os.getenv("OPENROUTER_MODEL", "google/gemini-2.5-flash").strip() or "google/gemini-2.5-flash",
+        database_url=os.getenv("DATABASE_URL", "").strip(),
     )
