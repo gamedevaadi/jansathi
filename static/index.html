@@ -28,11 +28,6 @@
 
       <div class="topbar-controls">
         <div class="topbar-meta">
-          <div id="ai-status-pill" class="status-pill" title="AI Engine Status">
-            <span class="status-dot"></span>
-            <span id="ai-status-text">Checking AI…</span>
-          </div>
-
           <label class="lang-picker">
             <span class="sr-only">Preferred Language</span>
             <select id="language-select" aria-label="Preferred Language">
@@ -179,7 +174,7 @@
             <button type="button" class="prompt-chip" data-mode="schemes" data-lang="ta" data-prompt="சிறு தொழில் தொடங்க அரசு கடன் திட்டங்கள் என்னென்ன?">
               🏪 சிறு தொழில் கடன் (தமிழ்)
             </button>
-            <button type="button" class="prompt-chip" data-mode="universal" data-lang="en" data-prompt="Help me draft a simple grievance letter if my scholarship application is marked defective.">
+            <button type="button" class="prompt-chip" data-mode="schemes" data-lang="en" data-prompt="Help me draft a simple grievance letter if my scholarship application is marked defective.">
               ✨ Draft grievance / appeal letter
             </button>
           </div>
@@ -206,14 +201,6 @@
 
         <!-- Conversational AI Area -->
         <section class="chat-area" aria-label="Conversational Assistant">
-          <div class="chat-mode-bar">
-            <div class="mode-toggle" role="group" aria-label="Assistant Mode">
-              <button type="button" class="mode-btn active" data-mode="schemes">🏛️ Schemes Companion</button>
-              <button type="button" class="mode-btn" data-mode="universal">✨ Universal Gemini AI</button>
-            </div>
-            <span id="mode-hint" class="panel-hint">Discovery, eligibility breakdown, documents &amp; application steps</span>
-          </div>
-
           <div id="chat-messages" class="chat-messages" aria-live="polite">
             <div class="welcome-card">
               <div class="welcome-top">
@@ -465,6 +452,9 @@
 
   <div id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></div>
 
+  <canvas id="snow-canvas" class="snow-canvas" aria-hidden="true"></canvas>
+
+  <script src="/static/snow.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

@@ -14,8 +14,6 @@ const state = {
 };
 
 const els = {
-  statusPill: document.getElementById("ai-status-pill"),
-  statusText: document.getElementById("ai-status-text"),
   languageSelect: document.getElementById("language-select"),
   autoSpeakBtn: document.getElementById("auto-speak-btn"),
   lifeEventsStrip: document.getElementById("life-events-strip"),
@@ -25,7 +23,6 @@ const els = {
   chatInput: document.getElementById("chat-input"),
   sendBtn: document.getElementById("send-btn"),
   voiceBtn: document.getElementById("voice-btn"),
-  modeHint: document.getElementById("mode-hint"),
   openCatalogBtn: document.getElementById("open-catalog-btn"),
   catalogDialog: document.getElementById("catalog-dialog"),
   catalogTitle: document.getElementById("catalog-title"),
@@ -810,21 +807,11 @@ function setupVoiceInput() {
 }
 
 async function init() {
-  const [healthResp, langResp, schemesResp, lifeResp] = await Promise.all([
-    fetch("/api/health"),
+  const [langResp, schemesResp, lifeResp] = await Promise.all([
     fetch("/api/languages"),
     fetch("/api/schemes"),
     fetch("/api/life-events"),
   ]);
-
-  const health = await healthResp.json();
-  if (health.ai_configured) {
-    els.statusPill.classList.add("ready");
-    els.statusText.textContent = `AI Ready (${health.active_provider})`;
-  } else {
-    els.statusPill.classList.add("missing");
-    els.statusText.textContent = "Add API key in ai/.env";
-  }
 
   const langData = await langResp.json();
   state.languages = langData.languages;
@@ -863,19 +850,6 @@ async function init() {
   setupVoiceInput();
 }
 
-// Mode toggle (Schemes vs Universal Gemini AI)
-document.querySelectorAll(".mode-btn").forEach((btn) => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
-    btn.classList.add("active");
-    state.mode = btn.dataset.mode;
-    els.modeHint.textContent =
-      state.mode === "universal"
-        ? "Universal Gemini AI: ask anything, translate notices, or draft letters"
-        : "Discovery, eligibility breakdown, documents & application steps";
-  });
-});
-
 els.autoSpeakBtn.addEventListener("click", () => {
   state.autoSpeak = !state.autoSpeak;
   els.autoSpeakBtn.setAttribute("aria-pressed", String(state.autoSpeak));
@@ -900,10 +874,6 @@ els.chatInput.addEventListener("keydown", (e) => {
 document.querySelectorAll(".prompt-chip").forEach((btn) => {
   btn.addEventListener("click", () => {
     els.languageSelect.value = btn.dataset.lang || "auto";
-    if (btn.dataset.mode) {
-      const targetBtn = document.querySelector(`.mode-btn[data-mode="${btn.dataset.mode}"]`);
-      targetBtn?.click();
-    }
     els.chatInput.value = btn.dataset.prompt;
     sendChat();
   });
