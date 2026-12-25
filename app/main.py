@@ -4,11 +4,11 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from .ai_engine import (
@@ -21,7 +21,7 @@ from .ai_engine import (
     generate_quiz_summary,
     semantic_search_schemes,
 )
-from .auth_routes import router as auth_router
+from .auth_routes import optional_user, require_user, router as auth_router, safe_next_path
 from .config import STATIC_DIR, SUPPORTED_LANGUAGES, get_settings
 from .database import database_status, dispose_engine
 from .models import (
@@ -117,13 +117,19 @@ app.include_router(auth_router)
 
 
 @app.get("/", include_in_schema=False)
-async def serve_index() -> FileResponse:
+async def serve_index(user=Depends(optional_user)) -> Response:
+    # The app is members-only: anonymous visitors are sent to the login page.
+    if user is None:
+        return RedirectResponse(url="/login?next=/", status_code=303)
     return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.get("/login", include_in_schema=False)
 @app.get("/signup", include_in_schema=False)
-async def serve_auth_page() -> FileResponse:
+async def serve_auth_page(request: Request, user=Depends(optional_user)) -> Response:
+    # Signed-in users have no reason to see the login page.
+    if user is not None:
+        return RedirectResponse(url=safe_next_path(request.query_params.get("next")), status_code=303)
     return FileResponse(STATIC_DIR / "auth.html")
 
 
@@ -149,17 +155,17 @@ async def health() -> dict:
     }
 
 
-@app.get("/api/languages")
+@app.get("/api/languages", dependencies=[Depends(require_user)])
 async def get_languages() -> dict:
     return {"languages": SUPPORTED_LANGUAGES}
 
 
-@app.get("/api/life-events")
+@app.get("/api/life-events", dependencies=[Depends(require_user)])
 async def get_life_events() -> dict:
     return {"life_events": list_life_events()}
 
 
-@app.get("/api/schemes")
+@app.get("/api/schemes", dependencies=[Depends(require_user)])
 async def get_schemes(
     category: str | None = Query(default=None),
     q: str | None = Query(default=None),
@@ -182,7 +188,7 @@ async def get_schemes(
     }
 
 
-@app.get("/api/schemes/{scheme_id}")
+@app.get("/api/schemes/{scheme_id}", dependencies=[Depends(require_user)])
 async def get_scheme(scheme_id: str) -> dict:
     scheme = get_scheme_by_id(scheme_id)
     if not scheme:
@@ -190,7 +196,7 @@ async def get_scheme(scheme_id: str) -> dict:
     return scheme
 
 
-@app.post("/api/chat", response_model=ChatResponse)
+@app.post("/api/chat", response_model=ChatResponse, dependencies=[Depends(require_user)])
 async def chat(request: ChatRequest) -> ChatResponse:
     relevant = find_relevant_schemes(request.message, profile=request.profile, limit=5)
     try:
@@ -221,7 +227,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
     )
 
 
-@app.post("/api/eligibility", response_model=EligibilityResponse)
+@app.post("/api/eligibility", response_model=EligibilityResponse, dependencies=[Depends(require_user)])
 async def check_eligibility(request: EligibilityRequest) -> EligibilityResponse:
     scheme = get_scheme_by_id(request.scheme_id)
     if not scheme:
@@ -248,7 +254,7 @@ async def check_eligibility(request: EligibilityRequest) -> EligibilityResponse:
     )
 
 
-@app.post("/api/quiz", response_model=QuizResponse)
+@app.post("/api/quiz", response_model=QuizResponse, dependencies=[Depends(require_user)])
 async def eligibility_quiz(request: QuizRequest) -> QuizResponse:
     matches = run_eligibility_quiz(request.profile, goals=request.goals)
     ai_summary = await generate_quiz_summary(request.profile, matches, request.language)
@@ -276,7 +282,7 @@ def _resolve_upload_mime(file: UploadFile, file_bytes: bytes) -> str:
     return declared or "application/octet-stream"
 
 
-@app.post("/api/documents/analyze")
+@app.post("/api/documents/analyze", dependencies=[Depends(require_user)])
 async def analyze_document(
     language: str = Form(default="auto"),
     raw_text: str = Form(default=""),
@@ -324,7 +330,7 @@ async def analyze_document(
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
 
-@app.post("/api/form-assist", response_model=FormAssistResponse)
+@app.post("/api/form-assist", response_model=FormAssistResponse, dependencies=[Depends(require_user)])
 async def form_assist(request: FormAssistRequest) -> FormAssistResponse:
     scheme = get_scheme_by_id(request.scheme_id)
     if not scheme:

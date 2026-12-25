@@ -69,8 +69,6 @@ const els = {
   detailMinistry: document.getElementById("detail-ministry"),
   detailBody: document.getElementById("detail-body"),
   clearProfileBtn: document.getElementById("clear-profile-btn"),
-  authLoginLink: document.getElementById("auth-login-link"),
-  authSignupLink: document.getElementById("auth-signup-link"),
   userChip: document.getElementById("user-chip"),
   userAvatar: document.getElementById("user-avatar"),
   userName: document.getElementById("user-name"),
@@ -90,12 +88,36 @@ function showToast(message) {
   }, 3400);
 }
 
+function loginUrl() {
+  const next = window.location.pathname + window.location.search + window.location.hash;
+  const target = next && next !== "/" ? `?next=${encodeURIComponent(next)}` : "";
+  return `/login${target}`;
+}
+
+function redirectToLogin() {
+  window.location.replace(loginUrl());
+}
+
+/**
+ * Fetch wrapper for authenticated API calls.
+ * A 401 means the session expired or was revoked: send the user to log in.
+ */
+async function apiFetch(url, options) {
+  const resp = await fetch(url, { credentials: "same-origin", ...options });
+  if (resp.status === 401) {
+    redirectToLogin();
+    throw new Error("Authentication required");
+  }
+  return resp;
+}
+
 function renderAuthUI(user) {
   state.user = user || null;
   const loggedIn = Boolean(state.user);
 
-  els.authLoginLink.hidden = loggedIn;
-  els.authSignupLink.hidden = loggedIn;
+  if (typeof document !== "undefined") {
+    document.body.classList.toggle("is-authenticated", loggedIn);
+  }
   els.userChip.hidden = !loggedIn;
   els.logoutBtn.hidden = !loggedIn;
 
@@ -103,7 +125,7 @@ function renderAuthUI(user) {
     const name = String(state.user.name || "Citizen").trim() || "Citizen";
     els.userAvatar.textContent = name.charAt(0).toUpperCase() || "U";
     els.userName.textContent = name;
-    els.userChip.title = `Signed in as ${name}`;
+    els.userChip.title = `Signed in as ${name} (${state.user.email || ""})`;
     els.userChip.setAttribute("aria-label", `Signed in as ${name}`);
     els.logoutBtn.setAttribute("aria-label", `Sign out of ${name}'s account`);
   }
@@ -111,15 +133,21 @@ function renderAuthUI(user) {
 
 async function loadAuthState() {
   try {
-    const resp = await fetch("/api/auth/me");
+    const resp = await fetch("/api/auth/me", { credentials: "same-origin" });
     if (!resp.ok) {
-      renderAuthUI(null);
-      return;
+      redirectToLogin();
+      return null;
     }
     const data = await resp.json();
-    renderAuthUI(data.user || null);
+    const user = data.user || null;
+    if (!user) {
+      redirectToLogin();
+      return null;
+    }
+    renderAuthUI(user);
+    return user;
   } catch {
-    renderAuthUI(null);
+    return null;
   }
 }
 
@@ -362,7 +390,7 @@ async function sendChat() {
   const loadingEl = appendMessage("assistant", "Thinking…", { isLoading: true });
 
   try {
-    const resp = await fetch("/api/chat", {
+    const resp = await apiFetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -506,7 +534,7 @@ async function openSchemeDetail(scheme, initialTab = "overview") {
     const resultBox = els.detailBody.querySelector("#elig-result");
     resultBox.innerHTML = `<div class="elig-box">Analyzing each condition against your profile…</div>`;
     try {
-      const resp = await fetch("/api/eligibility", {
+      const resp = await apiFetch("/api/eligibility", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -563,7 +591,7 @@ async function runCatalogSearch() {
   if (semantic && q) params.set("semantic", "true");
 
   els.catalogSearchMeta.textContent = "Searching…";
-  const resp = await fetch(`/api/schemes?${params.toString()}`);
+  const resp = await apiFetch(`/api/schemes?${params.toString()}`);
   const data = await resp.json();
 
   els.catalogSearchMeta.textContent = `Showing ${data.total} scheme(s) · Mode: ${data.search_mode}`;
@@ -735,7 +763,7 @@ function renderSavedDocs() {
 async function runFormAssist(schemeId) {
   els.formAssistResult.innerHTML = `<div class="elig-box">Preparing document checklist &amp; form guide…</div>`;
   try {
-    const resp = await fetch("/api/form-assist", {
+    const resp = await apiFetch("/api/form-assist", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -808,9 +836,9 @@ function setupVoiceInput() {
 
 async function init() {
   const [langResp, schemesResp, lifeResp] = await Promise.all([
-    fetch("/api/languages"),
-    fetch("/api/schemes"),
-    fetch("/api/life-events"),
+    apiFetch("/api/languages"),
+    apiFetch("/api/schemes"),
+    apiFetch("/api/life-events"),
   ]);
 
   const langData = await langResp.json();
@@ -923,7 +951,7 @@ els.quizForm.addEventListener("submit", async (e) => {
 
   els.quizSubmitBtn.disabled = true;
   try {
-    const resp = await fetch("/api/quiz", {
+    const resp = await apiFetch("/api/quiz", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ profile, goals, language: els.languageSelect.value }),
@@ -997,7 +1025,7 @@ els.ocrForm.addEventListener("submit", async (e) => {
   els.ocrResult.innerHTML = `<div class="elig-box">Scanning document with AI OCR…</div>`;
 
   try {
-    const resp = await fetch("/api/documents/analyze", { method: "POST", body: fd });
+    const resp = await apiFetch("/api/documents/analyze", { method: "POST", body: fd });
     const data = await resp.json();
     if (!resp.ok) {
       els.ocrResult.innerHTML = `<div class="elig-box warn">${escapeHtml(data.detail || "OCR failed.")}</div>`;
@@ -1083,16 +1111,23 @@ els.clearProfileBtn.addEventListener("click", () => {
 els.logoutBtn.addEventListener("click", async () => {
   els.logoutBtn.disabled = true;
   try {
-    const resp = await fetch("/api/auth/logout", { method: "POST" });
+    const resp = await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     if (!resp.ok) throw new Error("Logout failed");
     renderAuthUI(null);
-    showToast("You have been signed out.");
+    window.location.replace("/login");
   } catch {
     showToast("Could not sign out right now. Please try again.");
-  } finally {
     els.logoutBtn.disabled = false;
   }
 });
 
-loadAuthState();
-init();
+(async function bootstrap() {
+  // The app requires an account: verify the session before loading any data.
+  const user = await loadAuthState();
+  if (!user) return;
+  try {
+    await init();
+  } catch {
+    // A 401 during init already triggered the redirect to /login.
+  }
+})();

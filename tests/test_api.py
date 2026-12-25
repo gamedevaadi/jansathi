@@ -3,12 +3,15 @@ from __future__ import annotations
 import asyncio
 from unittest.mock import AsyncMock, patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.ai_engine import AIProviderError, generate_chat_reply
 from app.config import Settings
 from app.schemes_store import get_scheme_by_id
+
+pytestmark = pytest.mark.usefixtures("authenticated_app")
 
 client = TestClient(app)
 

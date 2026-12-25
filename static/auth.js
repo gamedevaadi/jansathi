@@ -188,9 +188,38 @@
   }
 
   signupPassword.addEventListener("input", () => {
+    renderPasswordStrength();
     if (signupConfirm.value) validateConfirmPassword();
   });
   signupConfirm.addEventListener("input", validateConfirmPassword);
+
+  // Live password strength meter (signup only)
+  const strengthBox = document.querySelector(".auth-strength");
+  const strengthLabel = document.getElementById("signup-strength-label");
+  const STRENGTH_TEXT = ["", "Weak password", "Fair password", "Good password", "Strong password"];
+
+  function scorePassword(value) {
+    if (!value) return 0;
+    let score = 0;
+    if (value.length >= 8) score += 1;
+    if (value.length >= 12) score += 1;
+    if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score += 1;
+    if (/\d/.test(value)) score += 1;
+    if (/[^A-Za-z0-9]/.test(value)) score += 1;
+    if (value.length < 8) return 1;
+    return Math.min(4, Math.max(1, score - 1));
+  }
+
+  function renderPasswordStrength() {
+    const score = scorePassword(signupPassword.value);
+    if (strengthBox) strengthBox.dataset.score = String(score);
+    if (strengthLabel) {
+      strengthLabel.dataset.score = String(score);
+      strengthLabel.textContent = STRENGTH_TEXT[score] || "";
+    }
+  }
+
+  renderPasswordStrength();
 
   [loginForm, signupForm].forEach((form) => {
     form.addEventListener("input", () => {

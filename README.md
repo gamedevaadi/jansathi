@@ -3,7 +3,7 @@
 Conversational AI web application that helps citizens discover Indian government schemes, understand eligibility in simple language, scan documents with OCR, and get step-by-step form assistance in their preferred language.
 
 ## Features
-- **Citizen Accounts (optional)**: Email + password login and signup at `/login` and `/signup` (`POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`). Passwords are stored as Argon2id hashes and sessions use an HttpOnly, SameSite=Lax cookie backed by PostgreSQL; the app remains fully usable as a guest.
+- **Citizen Accounts (required)**: Email + password signup and login on a dedicated landing page at `/login` and `/signup` (`POST /api/auth/signup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`). Passwords are stored as Argon2id hashes and sessions use an HttpOnly, SameSite=Lax cookie backed by PostgreSQL. The app is members-only: visiting `/` without a valid session redirects to `/login?next=/`, and every feature API returns `401` until you sign in.
 - **Multilingual Voice & Chat**: Supports English, Hindi, Bengali, Marathi, Tamil, Telugu, Gujarati, Kannada, Malayalam, Punjabi, Odia, Urdu, and auto-detection, with browser Speech-to-Text input (`🎤 Speak`) and Text-to-Speech (`🔊 Listen` / `Voice On`).
 - **Semantic Search**: AI embeddings (`text-embedding-004` / `text-embedding-3-small`) with multilingual synonym expansion fallback (`GET /api/schemes?q=...&semantic=true`).
 - **Interactive Eligibility Quiz**: 3-step guided quiz (`POST /api/quiz`) scoring and ranking matching schemes with match percentages and AI summaries.
@@ -23,7 +23,8 @@ Conversational AI web application that helps citizens discover Indian government
    .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
    ```
 
-3. Open http://127.0.0.1:8000 in your browser.
+3. Open http://127.0.0.1:8000 in your browser. You will be taken to the login
+   landing page at `/login`; create a free account to enter the app.
 
 ## Database (Neon PostgreSQL)
 
@@ -59,7 +60,8 @@ Account data is limited to name, email, password hash and session metadata in
 PostgreSQL (`users`, `auth_sessions`). Citizen profile details, scanned documents
 and tracked applications continue to stay in the browser's `localStorage`.
 If the database is unavailable, account endpoints return HTTP 503 with a friendly
-message while all guest features keep working.
+message and the members-only app cannot be entered until the database recovers;
+`GET /api/health` stays reachable so uptime checks keep working.
 
 ## Document Upload (PDF & Images)
 

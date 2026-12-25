@@ -13,6 +13,8 @@ from app.config import Settings
 from app.main import app
 from app.pdf_utils import DocumentProcessingError, extract_pdf_text, render_pdf_pages_to_png
 
+pytestmark = pytest.mark.usefixtures("authenticated_app")
+
 
 def make_text_pdf(text: str = "Government of India Income Certificate Annual Income Rs 180000 State Maharashtra") -> bytes:
     """Build a small valid PDF with a real extractable text stream."""
